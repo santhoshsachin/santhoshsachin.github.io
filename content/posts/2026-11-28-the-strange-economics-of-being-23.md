@@ -9,17 +9,21 @@ summary: "On earning a good salary at 23, supporting family, funding the future,
 featured: "false"
 ---
 
-Every month, roughly ₹1.28 lakh lands in my bank account after taxes and deductions. For a 23-year-old backend engineer who started working in August 2025, that is a genuinely good salary. If you had shown me that figure back in college, I would have assumed life would immediately feel wide open.
+Every month, my salary lands in my bank account after taxes and deductions. For a 23-year-old backend engineer who started working in August 2025, it is a genuinely good salary. If you had shown me that figure back in college, I would have assumed life would immediately feel wide open.
 
-By the end of the first week of the month, most of it has already moved. Around ₹45,000 goes home to my parents. Another ₹18,000 goes to rent in Bangalore. ₹25,000 leaves through mutual fund SIPs, and ₹10,000 goes into a recurring deposit. I set aside roughly ₹22,000 for everyday living expenses, though that number wanders a bit depending on the month. Once all of that is accounted for, I have about ₹8,000 left as a buffer.
+I went back and forth about putting the actual numbers in this essay. They would make the arithmetic easier to follow, and perhaps the argument more concrete. The honest answer is that I am not particularly comfortable publishing my salary on the internet. Some of that is privacy, and I would be lying if I said insecurity had nothing to do with it.
 
-The arithmetic is straightforward: ₹1,20,000 allocated, ₹8,000 remaining. What feels strange is how different ₹1.28 lakh looks from the outside compared to how it feels to live inside it. Every rupee already has an address before I sit down to decide what I actually want to do with it.
+Money has a strange way of turning into a comparison the moment you put a number next to it. Someone will think it is a lot. Someone else will think it is very little. There will always be somebody younger earning more, somebody older earning less, and somebody convinced they know how well you are doing based on one figure. I do not want my salary to become the subject of this essay when it is only supposed to be the context.
+
+So I am leaving the exact figures out. What matters is the shape of the month. By the end of the first week, most of the money has already moved. A substantial portion goes home to my parents. Another share covers rent in Bangalore. A meaningful amount leaves automatically through mutual fund SIPs and a recurring deposit, and the rest is set aside for everyday living expenses, though that number wanders a bit depending on the month. Once all of that is accounted for, what remains is a relatively small buffer that has to accommodate the person I am today. The arithmetic is still there, even without publishing the spreadsheet.
+
+What feels strange is how different a good salary looks from the outside compared to how it feels to live inside it. Every rupee already has an address before I sit down to decide what I actually want to do with it.
 
 Before I started my first job, earning a salary looked like a clean line into independence. You finish a computer science degree, land a solid engineering role, and suddenly you get to make your own choices. The first paycheck did feel like that for a few days. By the third or fourth month, the novelty wore off and the structure took over. A first salary feels like a reward. A recurring salary feels like a set of responsibilities that show up on schedule.
 
 ## Money that belongs to more than one person
 
-The largest single outflow in my month is the ₹45,000 I send home. Whenever people talk about personal finance online, they usually assume a 23-year-old's income belongs entirely to that 23-year-old. Spend half, invest the rest, travel while you are young, take wild bets because you have nobody depending on you.
+The largest single outflow in my month is what I send home to my parents. Whenever people talk about personal finance online, they usually assume a 23-year-old's income belongs entirely to that 23-year-old. Spend half, invest the rest, travel while you are young, take wild bets because you have nobody depending on you.
 
 My math has never worked like that. Sending money home is a priority I care about, and I do not resent it. In a family where financial responsibilities matter, contributing once you start earning is simply part of being an adult. It feels right to carry my share of the weight.
 
@@ -29,11 +33,11 @@ That is a particular kind of adulthood to step into at 23. You are young enough 
 
 ## Saving for a future you have not lived yet
 
-After family support and rent, the next ₹35,000 goes straight to the future: ₹25,000 into mutual fund SIPs and ₹10,000 into a recurring deposit. I believe in financial discipline, and I want to build long-term wealth rather than wake up at thirty wondering where a decade of paychecks went. Watching those investments grow, even slowly, gives me a sense of order.
+After family support and rent, another meaningful portion goes straight to the future through mutual fund SIPs and a recurring deposit. I believe in financial discipline, and I want to build long-term wealth rather than wake up at thirty wondering where a decade of paychecks went. Watching those investments grow, even slowly, gives me a sense of order.
 
-Still, there is something slightly absurd about transferring more than a quarter of your income every month to a future version of yourself whom you have never met. You are handing over real money today so that a hypothetical 32-year-old version of you can have options.
+Still, there is something slightly absurd about transferring a substantial chunk of your income every month to a future version of yourself whom you have never met. You are handing over real money today so that a hypothetical 32-year-old version of you can have options.
 
-Most days, I think that is the right call. On other days, I wonder where the line sits between building a life and postponing one. Living in Bangalore helps put that tension in focus. I am not particularly interested in drinking or smoking, which probably keeps my ₹22,000 living budget from falling apart every month, though rent, food, and city expenses still add up faster than expected. Even with fairly simple habits, I sometimes catch myself optimizing so hard for the next decade that the current month starts to feel like a waiting room.
+Most days, I think that is the right call. On other days, I wonder where the line sits between building a life and postponing one. Living in Bangalore helps put that tension in focus. I am not particularly interested in drinking or smoking, which probably keeps my monthly living budget from falling apart, though rent, food, and city expenses still add up faster than expected. Even with fairly simple habits, I sometimes catch myself optimizing so hard for the next decade that the current month starts to feel like a waiting room.
 
 If I cut back on my SIPs, I feel uneasy about losing the habit and the compounding. If I keep them untouched, my present stays tightly boxed in. I have not figured out the right balance between the two, and I suspect most people my age who care about saving are just guessing as they go.
 
@@ -43,7 +47,7 @@ Even if your daily habits are modest, you still want things at 23. I would like 
 
 None of those wants are reckless. When you work full time as an engineer, wanting a motorcycle or a good camera feels completely ordinary.
 
-The friction shows up the moment you look at that ₹8,000 buffer. With every other rupee spoken for, any meaningful purchase stops being a simple yes-or-no choice and becomes a trade-off. Buying something expensive means pausing a deposit, dipping into savings, or waiting months while you slowly stack the buffer. Every single desire has to argue its case against another priority you already committed to.
+The friction shows up the moment you look at how small the remaining buffer is. With every other rupee spoken for, any meaningful purchase stops being a simple yes-or-no choice and becomes a trade-off. Buying something expensive means pausing a deposit, dipping into savings, or waiting months while you slowly stack the buffer. Every single desire has to argue its case against another priority you already committed to.
 
 This is the contradiction that keeps showing up in my head. I earn more money right now than I ever imagined earning as a teenager, yet I still feel like I cannot casually afford the life I want. Wanting something nice makes me feel slightly guilty, and skipping it makes me wonder what the point of working so hard is. Neither feeling is dramatic enough to complain about, and neither one goes away.
 
