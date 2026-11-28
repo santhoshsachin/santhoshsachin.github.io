@@ -5,7 +5,7 @@ date: "2026-11-28"
 kind: "Essay"
 location: "Bangalore"
 tags: "Personal, Money, Career"
-summary: "On earning a good salary at 23, supporting family, funding the future, and discovering how quickly every rupee gets spoken for."
+summary: "On earning a good salary at 23, sharing it with family, funding the future, and discovering how quickly every rupee gets spoken for."
 featured: "false"
 ---
 
@@ -19,21 +19,23 @@ So I am leaving the exact figures out. What matters is the shape of the month. B
 
 What feels strange is how different a good salary looks from the outside compared to how it feels to live inside it. Every rupee already has an address before I sit down to decide what I actually want to do with it.
 
-Before I started my first job, earning a salary looked like a clean line into independence. You finish a computer science degree, land a solid engineering role, and suddenly you get to make your own choices. The first paycheck did feel like that for a few days. By the third or fourth month, the novelty wore off and the structure took over. A first salary feels like a reward. A recurring salary feels like a set of responsibilities that show up on schedule.
+Before I started my first job, earning a salary looked like a clean line into independence. You finish a computer science degree, land a solid engineering role, and suddenly you get to make your own choices. The first paycheck did feel like that for a few days. By the third or fourth month, the novelty wore off and the structure took over. A first salary feels like a reward. A recurring salary feels like a set of commitments that show up on schedule.
 
-## Money that belongs to more than one person
+## Money that means more than its monetary value
 
-The largest single outflow in my month is what I send home to my parents. Whenever people talk about personal finance online, they usually assume a 23-year-old's income belongs entirely to that 23-year-old. Spend half, invest the rest, travel while you are young, take wild bets because you have nobody depending on you.
+One of the things I consistently set money aside for is sending some of it home to my parents. I want to be clear about something: they don't necessarily need that money to get by. I do it because I want to.
 
-My math has never worked like that. Sending money home is a priority I care about, and I do not resent it. In a family where financial responsibilities matter, contributing once you start earning is simply part of being an adult. It feels right to carry my share of the weight.
+They have done more for me than I could reasonably put a value on. For most of my life, they were the ones making sure I had what I needed, often without me having to think about what it cost them. Now that I'm earning, being able to share some of what I make feels like a small way of acknowledging that.
 
-At the same time, it changes how you experience independence. On paper, I am financially independent because I pay my own rent, buy my own groceries, and handle my own bills. In practice, my financial decisions are rarely just about me. When a large chunk of your take-home pay is part of a wider family equation, you stop thinking of your salary as personal spending power. Every big choice has a second set of consequences attached to it.
+There is a sense that I owe them, although I don't mean it as a debt that can ever really be paid off. It's not about settling accounts. It's about being in a position to do something for them now, when for most of my life they were the ones doing things for me.
 
-That is a particular kind of adulthood to step into at 23. You are young enough to feel like you just got started, yet old enough to know that your stability matters to people besides yourself.
+I suppose that's one of the things about earning your own money that you don't fully appreciate until it happens. The first instinct might be to think about everything you can finally afford for yourself. But eventually, you also start thinking about the things you can do for the people who got you here.
+
+It's a choice I make willingly, and one I'm glad I can make. But it also means that when I think about my income, I don't look at it purely as money available for my own plans.
 
 ## Saving for a future you have not lived yet
 
-After family support and rent, another meaningful portion goes straight to the future through mutual fund SIPs and a recurring deposit. I believe in financial discipline, and I want to build long-term wealth rather than wake up at thirty wondering where a decade of paychecks went. Watching those investments grow, even slowly, gives me a sense of order.
+After setting aside money for my parents and paying rent, another meaningful portion goes straight to the future through mutual fund SIPs and a recurring deposit. I believe in financial discipline, and I want to build long-term wealth rather than wake up at thirty wondering where a decade of paychecks went. Watching those investments grow, even slowly, gives me a sense of order.
 
 Still, there is something slightly absurd about transferring a substantial chunk of your income every month to a future version of yourself whom you have never met. You are handing over real money today so that a hypothetical 32-year-old version of you can have options.
 
@@ -59,7 +61,7 @@ Ambition has its own budget, and almost none of it appears on a bank statement. 
 
 There is an odd pressure that comes with wanting more out of your twenties. Free time stops feeling free. If I spend a Saturday relaxing, a small voice in the back of my head asks whether I should be studying or working on a project instead.
 
-Responsibility complicates ambition in another way, too. When you are only accountable for your own rent, taking a big career gamble is mostly a question of nerve. When your paycheck also supports your parents, you have to think more carefully about timing, runway, and downside. You can still be ambitious, and I am, but the risks have to be calculated rather than impulsive.
+My priorities shape how I think about career risk, too. I have more freedom to take career risks than I sometimes give myself credit for, since nobody's livelihood depends on my next move. But I also know that I want to maintain the ability to keep doing things for my family, alongside keeping my own financial floor intact. That preference influences how I think about timing, runway, and downside before making a leap.
 
 ## Earning well without feeling free
 
@@ -69,6 +71,6 @@ A good salary is just monthly cash flow. It tells you how much comes in, not how
 
 At 23, my cash flow is healthy, my investments are growing slowly, and my margin is thin. Some expenses never show up in a spreadsheet: the weight of making careful decisions, the mental energy spent weighing present enjoyment against future security, and the quiet uncertainty of not knowing whether you are pacing yourself well.
 
-I am not financially free in the way I once pictured adulthood. Most of my income is spoken for before the month begins, big purchases still require planning, and my career is still in its early chapters. At the same time, I am supporting my parents, paying my own way in Bangalore, investing every month, and working toward the kind of engineer I want to become.
+I am not financially free in the way I once pictured adulthood. Most of my income is spoken for before the month begins, big purchases still require planning, and my career is still in its early chapters. At the same time, I am able to give back to my parents, pay my own way in Bangalore, invest every month, and work toward the kind of engineer I want to become.
 
 The math still feels strange most months. I have not solved it, and maybe 23 is too early to expect the numbers to feel settled anyway. For now, the salary comes in, splits five ways, and leaves just enough room to keep building.
