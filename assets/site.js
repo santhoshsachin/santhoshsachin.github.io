@@ -92,9 +92,32 @@
     });
   });
 
-  /* Reading progress hairline on article pages */
+  /* Reading progress hairline and scroll/read telemetry on article pages */
   var bar = document.getElementById("reading-progress");
   if (bar) {
+    var startedAt = Date.now();
+    var sent50 = false;
+    var sentRead = false;
+    var readTimer = null;
+
+    function trackEvent(name, data) {
+      try {
+        if (localStorage.getItem("umami.disabled") === "1") return;
+      } catch (_) {}
+      if (window.umami && typeof window.umami.track === "function") {
+        window.umami.track(name, data);
+      }
+    }
+
+    function sendReadComplete() {
+      if (sentRead) return;
+      sentRead = true;
+      trackEvent("read-complete", {
+        path: location.pathname,
+        seconds: Math.round((Date.now() - startedAt) / 1000)
+      });
+    }
+
     window.addEventListener(
       "scroll",
       function () {
@@ -102,6 +125,23 @@
         var max = doc.scrollHeight - doc.clientHeight;
         var pct = max > 0 ? Math.min(100, Math.max(0, (window.scrollY / max) * 100)) : 0;
         bar.style.width = pct.toFixed(1) + "%";
+
+        if (!sent50 && pct >= 50) {
+          sent50 = true;
+          trackEvent("scroll-50", { path: location.pathname });
+        }
+        if (!sentRead && pct >= 85) {
+          var elapsed = Date.now() - startedAt;
+          if (elapsed >= 20000) {
+            sendReadComplete();
+          } else if (!readTimer) {
+            readTimer = setTimeout(function () {
+              if (document.visibilityState === "visible") {
+                sendReadComplete();
+              }
+            }, 20000 - elapsed);
+          }
+        }
       },
       { passive: true }
     );

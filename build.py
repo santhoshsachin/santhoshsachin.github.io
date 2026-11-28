@@ -403,8 +403,9 @@ def render_shell(
   <link rel="stylesheet" href="/assets/style.css">
   <script type="application/ld+json">{ld_json}</script>
   <script>
-    (function(){{try{{var t=localStorage.getItem("sachin-theme");if(t==="dark"||t==="light"){{document.documentElement.setAttribute("data-theme",t);}}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){{document.documentElement.setAttribute("data-theme","dark");}}}}catch(e){{}}}})();
+    (function(){{try{{var h=location.hash;if(h==="#me"){{localStorage.setItem("umami.disabled","1");}}else if(h==="#track"){{localStorage.removeItem("umami.disabled");}}var t=localStorage.getItem("sachin-theme");if(t==="dark"||t==="light"){{document.documentElement.setAttribute("data-theme",t);}}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: dark)").matches){{document.documentElement.setAttribute("data-theme","dark");}}}}catch(e){{}}}})();
   </script>
+  <script defer src="https://cloud.umami.is/script.js" data-website-id="9d32aabc-439d-4d1f-a3f2-0416d9d67a19"></script>
 </head>
 <body>
   <a class="skip-link" href="#main-content">Skip to content</a>
