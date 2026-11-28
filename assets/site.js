@@ -1,4 +1,4 @@
-/* Progressive enhancement for sandy-sachin7.github.io */
+/* Progressive enhancement for santhoshsachin.github.io */
 (function () {
   var root = document.documentElement;
   var storageKey = "sachin-theme";

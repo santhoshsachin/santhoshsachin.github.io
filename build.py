@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Zero-dependency static site generator for sandy-sachin7.github.io.
+Zero-dependency static site generator for santhoshsachin.github.io.
 
 Reads Markdown posts (personal essays, prose, general writing, and engineering notes)
 from `content/posts/*.md` and builds `dist/` (HTML pages, Atom feed, sitemap,
@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parent
 POSTS_DIR = ROOT / "content" / "posts"
 ASSETS_DIR = ROOT / "assets"
 DIST_DIR = ROOT / "dist"
-SITE_URL = "https://sandy-sachin7.github.io"
+SITE_URL = "https://santhoshsachin.github.io"
 SITE_TITLE = "Santhosh Sachin"
 SITE_DESC = (
     "Personal essays, prose, general writing, and software notes by Santhosh Sachin."

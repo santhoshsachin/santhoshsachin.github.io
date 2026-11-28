@@ -1,4 +1,4 @@
-# sandy-sachin7.github.io
+# santhoshsachin.github.io
 
 Personal blog and notebook for Santhosh Sachin: essays, prose, general writing, and engineering notes. Built with a zero-dependency Python static site generator and deployed to GitHub Pages.
 
@@ -64,4 +64,4 @@ python3 build.py
 python3 -m http.server 8000 --directory dist
 ```
 
-Push to `main`. GitHub Actions builds `dist/` and deploys to `https://sandy-sachin7.github.io/`.
+Push to `main`. GitHub Actions builds `dist/` and deploys to `https://santhoshsachin.github.io/`.

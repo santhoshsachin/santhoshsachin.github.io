@@ -1,4 +1,4 @@
-# Design Direction: sandy-sachin7.github.io
+# Design Direction: santhoshsachin.github.io
 
 ## Identity
 - Author: Santhosh Sachin (`sandy-sachin7`), Coimbatore, India.
