@@ -1,13 +1,13 @@
 ---
-title: "Compressing pre-tokenized LLM datasets 70% smaller without losing random access"
+title: "Seekable token compression for LLM shards: 21% smaller than dictionary zstd, 70% smaller than raw uint32"
 slug: "tokpack-seekable-token-compression"
 date: "2026-12-10"
 kind: "Engineering"
 tags: "Rust, Compression, PyTorch, Benchmarks"
-summary: "tokpack v0.1.0 compresses 200k-vocab uint32 FineWeb shards by 69.5% to 70.1% with O(1) 4K-token block seeking, beating seekable dictionary zstd by 20.5% and seekable UTF-8 zstd by 21.0%, while sustaining 52.1 M tok/s in a 4-worker PyTorch DataLoader."
-read_time: "6 min"
-metric: "70.1% / 52.1M"
-metric_note: "tokpack cuts a 1.15 GB FineWeb o200k_base uint32 shard to 344.60 MB (4K seekable blocks) and sustains 52.13 M tok/s in a shuffled 4-worker PyTorch DataLoader."
+summary: "tokpack v0.2.0 compresses 200k-vocab uint32 FineWeb shards 21.1% smaller than seekable dictionary zstd (8.7% to 9.3% smaller than rank-remapped ULEB128 + dictionary zstd, 70.1% smaller than raw uint32) with O(1) 4K-token seeking, a pure-Python reference decoder, and Megatron-LM migration."
+read_time: "7 min"
+metric: "21.1% / 70.1%"
+metric_note: "tokpack cuts a 1.15 GB FineWeb o200k_base uint32 shard to 344.60 MB (29.86%), beats seekable dictionary zstd by 21.1% and rank-remapped ULEB128 + dictionary zstd by 8.7%, and shrinks a 19.00 GB (4.75B token) Colab corpus to 5.66 GB."
 repo_url: "https://github.com/sandy-sachin7/tokpack"
 featured: "true"
 ---
@@ -54,6 +54,20 @@ Measured on Linux x86_64 (AMD Ryzen 5 5600H, 6 cores / 12 threads, 22 GiB RAM) o
 
 At 1.15 GB scale (`288,522,240` `o200k_base` tokens), `tokpack` compresses to `344.60 MB` (`29.86%`, `9.55 bits/tok`) at 4K blocks and `341.31 MB` (`29.57%`, `9.46 bits/tok`) at 16K blocks, cutting size by 35.1% versus `zstd_block_4k (l=3)` (`530.83 MB`) and 13.2% versus non-seekable `zstd_whole (l=19)` (`397.04 MB`) while encoding 11x faster (`11.04s` versus `123.58s`).
 
+## Attribution ablation: how much is just frequency-rank remapping?
+
+A fair objection to any custom token codec is whether a simpler pipeline (sort token IDs by descending corpus frequency, encode with ULEB128 varints, and feed 4K-token blocks into dictionary-trained `zstd -19`) captures almost all of the gain.
+
+[benchmarks/bench_ablation.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_ablation.py) tests that exact baseline across three corpora (all sizes self-contained, including the zstd-compressed rank map, 590 KiB dictionary, and 8-byte/block footer index, SHA-256 verified):
+
+| Corpus (4K seekable blocks) | `zstd_dict_4k` l=19 (MB) | `rank_remap + uleb128` raw (MB) | `rank_remap + uleb128 + zstd_dict` l=19 (MB) | **`tokpack` `bigram_lz` (MB)** | `tokpack` vs remapped `zstd_dict` |
+| :--- | ---: | ---: | ---: | ---: | ---: |
+| FineWeb English `o200k_base` (`129.18 MB` `u32`) | 49.87 | 53.18 | 43.09 | **39.34** | **-8.7%** (`-0.93 b/tok`) |
+| FineWeb English `gpt2` (`67.11 MB` `u16`) | 45.42 | 54.14 | 43.31 | **39.30** | **-9.3%** (`-0.96 b/tok`) |
+| Python and C/C++ code `o200k_base` (`51.36 MB` `u32`) | 10.35 | 21.12 | **9.13** | 9.22 | `+1.0%` (`+0.06 b/tok`) |
+
+On natural language (`o200k_base` and `gpt2`), `rank_remap + ULEB128` explains roughly two-thirds of the gap over plain dictionary `zstd`, and `tokpack`'s bigram table, token-LZ77, and rANS coder cut another **8.7% to 9.3%** (`-0.93 to -0.96 bits/tok`). On repetitive source code, `rank_remap + ULEB128 + zstd_dict` edges 4K `tokpack` by 1.0% because `zstd` matches longer multi-line boilerplate than `tokpack`'s 17-token LZ cap.
+
 ## Where seekable UTF-8 catches up: source code
 
 Testing only English web text hides a real boundary. Sweeping seekable UTF-8 `zstd -19` (590 KiB dictionary) across `16 KiB`, `64 KiB`, and `256 KiB` chunks versus matched `tokpack` block sizes (`4K`, `16K`, `64K` tokens) shows a clear split between prose and code:
@@ -79,20 +93,34 @@ Codec microbenchmarks are easy to game, so [benchmarks/bench_dataloader.py](http
 | nanoGPT `get_batch` open-per-batch (`16 x 1024`, cached) | `0.509 ms/batch` | - | `1.938 ms/batch` |
 | nanoGPT `get_batch` open-per-batch (`16 x 1024`, `cache=False`) | - | - | `4.985 ms/batch` |
 
-Measuring nanoGPT's exact `get_batch` pattern caught a real bug before `v0.1.0`. Karpathy's `train.py` recreates `np.memmap(...)` on every training step. Without caching, calling `tokpack.open_memmap` on every step re-parsed the `~960 KB` model section and added `3.1 ms/batch` (`4.985 ms` versus `1.890 ms`). Adding a PID-, fork-, and stat-safe bounded LRU cache inside `open_memmap` brought open-per-batch down to `1.938 ms/batch` (`8.34 M tok/s`).
+Measuring nanoGPT's exact `get_batch` pattern caught a real bug before `v0.1.0`. Karpathy's `train.py` recreates `np.memmap(...)` on every training step. Without caching, calling `tokpack.open_memmap` on every step re-parsed the `~960 KB` model section and added `3.1 ms/batch` (`4.985 ms` versus `1.890 ms`). Adding a PID-, fork-, and stat-safe bounded LRU cache inside `open_memmap` brought open-per-batch down to `1.938 ms/batch` (`8.34 M tok/s`). While `1.94 ms` is `3.8x` slower than raw `np.memmap` (`0.51 ms`), both are noise against a real GPU training step of `100 to 500+ ms`.
 
-## Hardening before `v0.1.0`
+## Larger-than-RAM cold-cache test (19.00 GB / 4.75B tokens on Google Colab)
 
-Before publishing wheels to PyPI, two more review findings went into `v0.1.0`:
+Hot page-cache tests on a 129 MB shard always favor raw `np.memmap`. To test what happens when a corpus exceeds host RAM, [benchmarks/colab_cold_cache_nvme.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/colab_cold_cache_nvme.ipynb) ([Open in Google Colab](https://colab.research.google.com/github/sandy-sachin7/tokpack/blob/main/benchmarks/colab_cold_cache_nvme.ipynb)) builds a `19.00 GB` raw `uint32` corpus (`4,749,987,840` `o200k_base` tokens across 19 shards) on a Google Colab T4 VM (`2` vCPUs, `13.61 GB` host RAM, `252.95 GB` disk), evicts page cache via `posix_fadvise(POSIX_FADV_DONTNEED)` before cold repeats, and samples `500` random batches (`16 x 2048` = `16.38M` tokens, `num_workers=4`):
 
-- **Bounded-RAM Hugging Face sharding:** `encode_hf_dataset` originally accumulated rows in memory before calling `np.concatenate`. It now spools chunks to disk in bounded RAM, and `encode_hf_shards` streams arbitrarily large `IterableDataset` corpora directly into fixed-size `.tpk` shards.
-- **Untrusted-input decoder hardening:** Auditing `TpkReader`, `FreqModel`, and `BigramLzModel` uncovered infallible 80 to 208 MiB allocations on crafted 85-to-140-byte headers with `vocab_size = 16_777_216`. All model, block, and range allocations now use `try_reserve_exact` / `try_reserve` with upfront minimum block-length checks, backed by a `cargo-fuzz` target (`fuzz_tpk_reader`) and 2,000 deterministic mutation cases in CI.
+| Format | Stored Size | Cold Repeat 1 (true cold disk) | Cold Median (3 repeats) | Warm Median (3 repeats) |
+| :--- | ---: | ---: | ---: | ---: |
+| `raw_memmap` | `19.00 GB` (`100.0%`, exceeds RAM) | `0.96 M tok/s` | `12.97 M tok/s` | `21.57 M tok/s` |
+| `zstd_block_4k` (l=3) | `8.74 GB` (`46.0%`) | `1.12 M tok/s` | `9.41 M tok/s` | `14.57 M tok/s` |
+| **`tokpack` (`bigram_lz`, 4K)** | **`5.66 GB` (`29.8%`, fits in RAM)** | **`1.13 M tok/s` (`+17.7%`)** | `6.17 M tok/s` | `8.15 M tok/s` |
 
-`tokpack v0.1.0` is live on [PyPI](https://pypi.org/project/tokpack/0.1.0/) with prebuilt wheels for Linux (`x86_64`, `aarch64`) and macOS (`arm64`) on Python 3.10 to 3.13:
+On true first-read cold persistent disk (Repeat 1), `tokpack` beat raw `np.memmap` by **+17.7%** (`1.13` versus `0.96 M tok/s`) by reading 70% fewer bytes. Once the cloud hypervisor cache warmed (Repeats 2 and 3), raw `np.memmap` led on a 2-vCPU VM (`12.97 to 21.57 M tok/s` versus `6.17 to 8.15 M tok/s`), though `6.17 M tok/s` still stays more than 100x ahead of GPU training consumption. `tokpack` is a storage, download, and egress format with a modest cold-disk edge, not a warm-cache throughput accelerator.
+
+## Format independence, durability, and Megatron-LM migration (`v0.2.0`)
+
+A file format backed by a single implementation from one author is a bus-factor risk for multi-terabyte corpora. Release `v0.2.0` addresses format trust and migration directly:
+
+- **Standalone pure-Python reference decoder and golden vectors:** [reference/tpk_ref_decode.py](https://github.com/sandy-sachin7/tokpack/blob/main/reference/tpk_ref_decode.py) decodes both `CodecId = 1` and `CodecId = 2` using only the Python standard library (zero Rust, zero third-party packages), cross-verified in CI against 5 golden `.tpk` vectors in [tests/vectors/](https://github.com/sandy-sachin7/tokpack/tree/main/tests/vectors) and a formal [compatibility policy](https://github.com/sandy-sachin7/tokpack/blob/main/docs/COMPATIBILITY.md).
+- **Crash-atomic writes and untrusted-input hardening:** `crates/core/src/writer.rs` writes to a sibling temp file, calls `flush()` and `sync_all()`, and atomically renames into place. All model, block, and range allocations use `try_reserve_exact` / `try_reserve` with upfront minimum block-length checks, backed by a `cargo-fuzz` target (`fuzz_tpk_reader`) and 2,000 deterministic mutation cases in CI.
+- **Bounded-RAM Hugging Face sharding:** `encode_hf_dataset` spools chunks to disk in bounded RAM, and `encode_hf_shards` streams arbitrarily large `IterableDataset` corpora directly into fixed-size `.tpk` shards.
+- **Lossless two-way Megatron-LM `.bin`/`.idx` converter:** `tokpack.megatron` (`megatron_to_tpk`, `tpk_to_megatron`) converts `MMIDIDX\x00\x00` `uint16` and `int32` shards to `.tpk` and back byte-for-byte while preserving exact `.idx` document boundaries.
+
+`tokpack` is live on [PyPI](https://pypi.org/project/tokpack/) with install-tested prebuilt wheels for Linux (`x86_64`, `aarch64`) and macOS (`arm64`) on Python 3.10 to 3.13:
 
 ```bash
 pip install tokpack
 pip install "tokpack[torch]"
 ```
 
-Every benchmark table in this post can be reproduced from [benchmarks/bench_layer1.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_layer1.py) and [benchmarks/bench_dataloader.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_dataloader.py).
+Every benchmark table in this post can be reproduced from [benchmarks/bench_layer1.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_layer1.py), [benchmarks/bench_ablation.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_ablation.py), [benchmarks/bench_dataloader.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_dataloader.py), and [benchmarks/colab_cold_cache_nvme.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/colab_cold_cache_nvme.ipynb).
