@@ -116,11 +116,51 @@ A file format backed by a single implementation from one author is a bus-factor 
 - **Bounded-RAM Hugging Face sharding:** `encode_hf_dataset` spools chunks to disk in bounded RAM, and `encode_hf_shards` streams arbitrarily large `IterableDataset` corpora directly into fixed-size `.tpk` shards.
 - **Lossless two-way Megatron-LM `.bin`/`.idx` converter:** `tokpack.megatron` (`megatron_to_tpk`, `tpk_to_megatron`) converts `MMIDIDX\x00\x00` `uint16` and `int32` shards to `.tpk` and back byte-for-byte while preserving exact `.idx` document boundaries.
 
-`tokpack` is live on [PyPI](https://pypi.org/project/tokpack/) with install-tested prebuilt wheels for Linux (`x86_64`, `aarch64`) and macOS (`arm64`) on Python 3.10 to 3.13:
+`tokpack` is live on [PyPI](https://pypi.org/project/tokpack/) (`v0.3.0`) with install-tested prebuilt wheels for Linux (`x86_64`, `aarch64`), macOS (`arm64`), and Windows (`amd64`) on Python 3.10 to 3.13:
 
 ```bash
 pip install tokpack
 pip install "tokpack[torch]"
 ```
 
-Every benchmark table in this post can be reproduced from [benchmarks/bench_layer1.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_layer1.py), [benchmarks/bench_ablation.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_ablation.py), [benchmarks/bench_dataloader.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_dataloader.py), and [benchmarks/colab_cold_cache_nvme.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/colab_cold_cache_nvme.ipynb).
+## Coalesced HTTP, S3, and Hugging Face Hub streaming (`v0.3.0`)
+
+Release `v0.3.0` adds a transport-agnostic `TpkBlockDecoder` in `tokpack-core` (zero new Cargo dependencies) paired with a stdlib `http.client` Keep-Alive range reader (`tokpack.open_remote`) that coalesces adjacent missing blocks into a single HTTP `Range` request, strips `Authorization` headers across redirect origins, and decodes payloads in Rust with the GIL released.
+
+Measured with [benchmarks/bench_remote_range.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_remote_range.py) on the `129.18 MB` FineWeb `o200k_base` shard (`cache_blocks=0`, bit-exact verified):
+
+| Workload | `raw_http_range` | `zstd_block_4k` (l=3) | `tokpack_remote` | `tokpack` vs raw |
+| :--- | ---: | ---: | ---: | ---: |
+| `16K` random windows (`100` windows, egress) | `6.554 MB` | `3.764 MB` | **`2.423 MB`** | **`-63.0%`** |
+| `16K` windows at `50 MB/s` link | `8.81 M tok/s` | `11.12 M tok/s` | **`13.45 M tok/s`** | **`1.53x` faster** |
+| `16K` windows at `100 MB/s` link | `14.05 M tok/s` | `14.47 M tok/s` | **`16.99 M tok/s`** | **`1.21x` faster** |
+| `2K` unaligned windows (`200` windows, egress) | `1.638 MB` | `2.255 MB` (`+37.7%`) | **`1.451 MB`** | **`-11.4%`** |
+
+On tiny unaligned `2K` windows crossing `4K` block boundaries (3x read amplification), `zstd_block_4k` actually transfers 37.7% more bytes than raw HTTP, while `tokpack` still saves 11.4%. On `16K` windows, `tokpack` cuts egress by 63.0% and beats raw HTTP throughput on both 50 MB/s and 100 MB/s links.
+
+You can test `open_remote` directly against a public `32.29M`-token FineWeb shard on Hugging Face Hub ([SANTHOSHSACHIN/fineweb-tokpack-sample](https://huggingface.co/datasets/SANTHOSHSACHIN/fineweb-tokpack-sample), `129.18 MB` raw compressed to `39.34 MB` `.tpk`):
+
+```python
+import tokpack
+
+url = "https://huggingface.co/datasets/SANTHOSHSACHIN/fineweb-tokpack-sample/resolve/main/fineweb_o200k_32m.tpk"
+with tokpack.open_remote(url, cache_blocks=64) as shard:
+    window = shard[1_000_000 : 1_016_384]  # bit-exact uint32 slice, no full download
+    print(window.shape, shard.stats)
+```
+
+Five random `16K`-token slices against that live Hugging Face Hub shard fetch `121.5 KB` across 5 coalesced Range requests versus `327.7 KB` raw (`-62.9%` steady-state egress). `v0.3.0` also adds differential fuzzing (500/500 mutated `.tpk` inputs match between Rust and the pure-Python reference decoder), parent-directory `fsync` after atomic rename, and a lossless `llm.c` / `modded-nanogpt` `.bin` converter and drop-in loader (`tokpack.llmc`).
+
+## What we tested and falsified: compressed-domain training (Layer 2)
+
+A natural follow-up question is whether you can skip decompression and train the LLM directly on compressed token representations without losing model quality. To test that cleanly before building custom training kernels, [research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb) runs a FLOP-matched 3-arm comparison on an NVIDIA L4 (`bf16`, ~50M parameters, `TARGET_FLOPS = 2.00e+16`), evaluating exact byte-level BPB on identical held-out FineWeb UTF-8 bytes:
+
+| Arm | Param Count | Seq Reduction | Peak VRAM (GiB) | Wall Time (s) | Bytes/s | Val BPB @ 2e16 FLOPs |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Arm A (Baseline `gpt2` BPE) | 51,430,400 | baseline | 7.35 | 1189.3 | 209,752 | **1.5998** |
+| Arm B (Bigram Super-Tokens, `K=16,384`) | 59,819,008 | -23.9% | 8.98 | 1239.5 | 233,199 | 1.7148 |
+| Arm C (2-Token Patch GPT) | 53,956,096 | -50.0% | 6.70 | 1389.4 | 250,033 | 1.7359 |
+
+Both naive compressed-domain methods failed the zero-quality-loss bar at 50M scale. Arm B added `8.39M` sparse embedding and LM-head parameters (`+22.2%` VRAM) that stayed under-trained at `2e16` FLOPs (`+0.1150` BPB worse). Arm C delivered the hardware win (`-8.8%` VRAM, `+19.2%` byte throughput), but halving backbone compute per token with a fixed 2-token stride cost `0.1361` BPB on a capacity-limited model. That result confirms the right boundary for `tokpack`: lossless Layer 1 storage and streaming (`0.0000` BPB loss), leaving tokenization and dynamic entropy-gated architectures as a separate research problem.
+
+Every benchmark table in this post can be reproduced from [benchmarks/bench_layer1.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_layer1.py), [benchmarks/bench_ablation.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_ablation.py), [benchmarks/bench_dataloader.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_dataloader.py), [benchmarks/bench_remote_range.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_remote_range.py), [benchmarks/colab_cold_cache_nvme.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/colab_cold_cache_nvme.ipynb), and [research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb).
