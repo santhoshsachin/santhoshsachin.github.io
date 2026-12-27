@@ -116,16 +116,17 @@ A file format backed by a single implementation from one author is a bus-factor 
 - **Bounded-RAM Hugging Face sharding:** `encode_hf_dataset` spools chunks to disk in bounded RAM, and `encode_hf_shards` streams arbitrarily large `IterableDataset` corpora directly into fixed-size `.tpk` shards.
 - **Lossless two-way Megatron-LM `.bin`/`.idx` converter:** `tokpack.megatron` (`megatron_to_tpk`, `tpk_to_megatron`) converts `MMIDIDX\x00\x00` `uint16` and `int32` shards to `.tpk` and back byte-for-byte while preserving exact `.idx` document boundaries.
 
-`tokpack` is live on [PyPI](https://pypi.org/project/tokpack/) (`v0.3.0`) with install-tested prebuilt wheels for Linux (`x86_64`, `aarch64`), macOS (`arm64`), and Windows (`amd64`) on Python 3.10 to 3.13:
+`tokpack` is live at `v1.0.0` on [PyPI](https://pypi.org/project/tokpack/) (`cp310` + `cp311-abi3` wheels covering Python 3.10 to 3.14+ across Linux `x86_64`/`aarch64`, macOS `arm64`, and Windows `amd64`) and [crates.io](https://crates.io/crates/tokpack-core) (`tokpack-core 1.0.0`):
 
 ```bash
 pip install tokpack
 pip install "tokpack[torch]"
+cargo add tokpack-core
 ```
 
-## Coalesced HTTP, S3, and Hugging Face Hub streaming (`v0.3.0`)
+## Coalesced HTTP, S3, and Hugging Face Hub streaming (`v1.0.0`)
 
-Release `v0.3.0` adds a transport-agnostic `TpkBlockDecoder` in `tokpack-core` (zero new Cargo dependencies) paired with a stdlib `http.client` Keep-Alive range reader (`tokpack.open_remote`) that coalesces adjacent missing blocks into a single HTTP `Range` request, strips `Authorization` headers across redirect origins, and decodes payloads in Rust with the GIL released.
+`tokpack` ships a transport-agnostic `TpkBlockDecoder` in `tokpack-core` (zero new Cargo dependencies) paired with a stdlib `http.client` Keep-Alive range reader (`tokpack.open_remote`) that coalesces adjacent missing blocks into a single HTTP `Range` request, strips `Authorization` headers across redirect origins, verifies `ETag`/`If-Match` against mid-session overwrites, fails closed on `200 OK` Range-ignored responses, retries transient `429`/`5xx` errors with exponential backoff, and decodes payloads in Rust with the GIL released.
 
 Measured with [benchmarks/bench_remote_range.py](https://github.com/sandy-sachin7/tokpack/blob/main/benchmarks/bench_remote_range.py) on the `129.18 MB` FineWeb `o200k_base` shard (`cache_blocks=0`, bit-exact verified):
 
@@ -136,7 +137,7 @@ Measured with [benchmarks/bench_remote_range.py](https://github.com/sandy-sachin
 | `16K` windows at `100 MB/s` link | `14.05 M tok/s` | `14.47 M tok/s` | **`16.99 M tok/s`** | **`1.21x` faster** |
 | `2K` unaligned windows (`200` windows, egress) | `1.638 MB` | `2.255 MB` (`+37.7%`) | **`1.451 MB`** | **`-11.4%`** |
 
-On tiny unaligned `2K` windows crossing `4K` block boundaries (3x read amplification), `zstd_block_4k` actually transfers 37.7% more bytes than raw HTTP, while `tokpack` still saves 11.4%. On `16K` windows, `tokpack` cuts egress by 63.0% and beats raw HTTP throughput on both 50 MB/s and 100 MB/s links.
+On tiny unaligned `2K` windows crossing `4K` block boundaries (3x read amplification), `zstd_block_4k` transfers 37.7% more bytes than raw HTTP, while `tokpack` still saves 11.4%. On `16K` windows, `tokpack` cuts egress by 63.0% and beats raw HTTP throughput on both 50 MB/s and 100 MB/s links.
 
 You can test `open_remote` directly against a public `32.29M`-token FineWeb shard on Hugging Face Hub ([SANTHOSHSACHIN/fineweb-tokpack-sample](https://huggingface.co/datasets/SANTHOSHSACHIN/fineweb-tokpack-sample), `129.18 MB` raw compressed to `39.34 MB` `.tpk`):
 
@@ -149,9 +150,26 @@ with tokpack.open_remote(url, cache_blocks=64) as shard:
     print(window.shape, shard.stats)
 ```
 
-Five random `16K`-token slices against that live Hugging Face Hub shard fetch `121.5 KB` across 5 coalesced Range requests versus `327.7 KB` raw (`-62.9%` steady-state egress). `v0.3.0` also adds differential fuzzing (500/500 mutated `.tpk` inputs match between Rust and the pure-Python reference decoder), parent-directory `fsync` after atomic rename, and a lossless `llm.c` / `modded-nanogpt` `.bin` converter and drop-in loader (`tokpack.llmc`).
+Live internet concurrency test from a Google Cloud Colab VM (`2` vCPUs, `28.9 MB/s` HF Hub link) against that public shard (`cache_blocks=0`, `16K`-token random windows, 100% bit-exact):
 
-## What we tested and falsified: compressed-domain training (Layer 2)
+| Threads | Windows (`16K`) | HTTP Reqs | Egress (MB) | Raw `u32` (MB) | Saved | p50 (ms) | p95 (ms) | Agg M tok/s |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 10 | 10 | 0.24 | 0.66 | `-63.4%` | 248.7 | 303.5 | 0.05 |
+| 4 | 40 | 40 | 0.97 | 2.62 | `-63.0%` | 228.0 | 494.4 | 0.18 |
+| 8 | 80 | 80 | 1.94 | 5.24 | `-62.9%` | 214.3 | 293.0 | 0.35 |
+| 16 | 160 | 160 | 3.90 | 10.49 | `-62.8%` | 215.4 | 315.6 | 0.65 |
+
+End-to-end live GPU training on Google Colab **NVIDIA L4** (`121.8M`-param `o200k_base` GPT, `bf16`, `std=0.02` init, `50` steps x `4 x 1024`, all 50 batch tensors SHA-256 verified bit-exact across all arms):
+
+| Arm | Time to 1st Step | Total Wall (`50` steps) | Local Disk | 50-Batch SHA-256 | Step 1 -> 50 Loss |
+| :--- | ---: | ---: | ---: | --- | ---: |
+| Remote `tokpack` (`4`-worker `DataLoader`) | `4.88s` | `20.31s` | `0.00 MB` | `5809b619177b18b3` | `12.34 -> 7.96` |
+| Download `.tpk` + local `TpkMemmap` | `7.82s` | `19.54s` (`11.96s` train) | `39.34 MB` | `5809b619177b18b3` | `12.34 -> 7.96` |
+| Local raw `uint32` `np.memmap` | `0.24s` | `12.00s` | `129.18 MB` | `5809b619177b18b3` | `12.34 -> 7.96` |
+
+On a real L4 training loop, local `TpkMemmap` (`11.96s`) matched raw `np.memmap` (`12.00s`) at 30.5% of the disk footprint, and 4-worker HF Hub streaming started training in `4.88s` with zero local shard storage. `v1.0.0` also freezes the `TPK1` wire contract with additive footer extensions: per-block IEEE CRC-32 (`0.0078 b/tok`) plus a 4-byte `metadata_crc32` covering `header || model_bytes`, verified on every partial and remote read in both Rust and the pure-Python reference decoder while keeping legacy `TPK1` shards readable indefinitely.
+
+## What we tested and ruled out at 50M scale: compressed-domain training (Layer 2)
 
 A natural follow-up question is whether you can skip decompression and train the LLM directly on compressed token representations without losing model quality. To test that cleanly before building custom training kernels, [research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb](https://github.com/sandy-sachin7/tokpack/blob/main/research/layer2_compressed_training/colab_layer2_bpb_vs_flops.ipynb) runs a FLOP-matched 3-arm comparison on an NVIDIA L4 (`bf16`, ~50M parameters, `TARGET_FLOPS = 2.00e+16`), evaluating exact byte-level BPB on identical held-out FineWeb UTF-8 bytes:
 
