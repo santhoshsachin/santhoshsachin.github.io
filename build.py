@@ -809,6 +809,9 @@ def main() -> None:
         shutil.rmtree(DIST_DIR)
     DIST_DIR.mkdir(parents=True)
     shutil.copytree(ASSETS_DIR, DIST_DIR / "assets", ignore=shutil.ignore_patterns("*.hype.md"))
+    tokpack_web = ROOT / "tokpack"
+    if tokpack_web.exists():
+        shutil.copytree(tokpack_web, DIST_DIR / "tokpack")
 
     posts = load_posts()
     (DIST_DIR / "index.html").write_text(build_home(posts), encoding="utf-8")

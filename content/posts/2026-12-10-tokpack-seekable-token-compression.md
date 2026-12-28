@@ -4,7 +4,7 @@ slug: "tokpack-seekable-token-compression"
 date: "2026-12-10"
 kind: "Engineering"
 tags: "Rust, Compression, PyTorch, Benchmarks"
-summary: "tokpack v0.2.0 compresses 200k-vocab uint32 FineWeb shards 21.1% smaller than seekable dictionary zstd (8.7% to 9.3% smaller than rank-remapped ULEB128 + dictionary zstd, 70.1% smaller than raw uint32) with O(1) 4K-token seeking, a pure-Python reference decoder, and Megatron-LM migration."
+summary: "tokpack v2.0.0 compresses 200k-vocab uint32 FineWeb shards 21.1% smaller than seekable dictionary zstd (70.1% smaller than raw uint32), adds zero-sidecar DOC1 pretraining, multimodal RVQ/VQ compression (CodecId = 3), and a 60.2 KiB gzipped browser WASM explorer."
 read_time: "7 min"
 metric: "21.1% / 70.1%"
 metric_note: "tokpack cuts a 1.15 GB FineWeb o200k_base uint32 shard to 344.60 MB (29.86%), beats seekable dictionary zstd by 21.1% and rank-remapped ULEB128 + dictionary zstd by 8.7%, and shrinks a 19.00 GB (4.75B token) Colab corpus to 5.66 GB."
@@ -116,7 +116,7 @@ A file format backed by a single implementation from one author is a bus-factor 
 - **Bounded-RAM Hugging Face sharding:** `encode_hf_dataset` spools chunks to disk in bounded RAM, and `encode_hf_shards` streams arbitrarily large `IterableDataset` corpora directly into fixed-size `.tpk` shards.
 - **Lossless two-way Megatron-LM `.bin`/`.idx` converter:** `tokpack.megatron` (`megatron_to_tpk`, `tpk_to_megatron`) converts `MMIDIDX\x00\x00` `uint16` and `int32` shards to `.tpk` and back byte-for-byte while preserving exact `.idx` document boundaries.
 
-`tokpack` is live at `v1.0.0` on [PyPI](https://pypi.org/project/tokpack/) (`cp310` + `cp311-abi3` wheels covering Python 3.10 to 3.14+ across Linux `x86_64`/`aarch64`, macOS `arm64`, and Windows `amd64`) and [crates.io](https://crates.io/crates/tokpack-core) (`tokpack-core 1.0.0`):
+`tokpack` is live at `v2.0.0` on [PyPI](https://pypi.org/project/tokpack/) (`cp310` + `cp311-abi3` wheels covering Python 3.10 to 3.14+ across Linux `x86_64`/`aarch64`, macOS `arm64`, and Windows `amd64`) and [crates.io](https://crates.io/crates/tokpack-core) (`tokpack-core 2.0.0`):
 
 ```bash
 pip install tokpack
@@ -167,7 +167,39 @@ End-to-end live GPU training on Google Colab **NVIDIA L4** (`121.8M`-param `o200
 | Download `.tpk` + local `TpkMemmap` | `7.82s` | `19.54s` (`11.96s` train) | `39.34 MB` | `5809b619177b18b3` | `12.34 -> 7.96` |
 | Local raw `uint32` `np.memmap` | `0.24s` | `12.00s` | `129.18 MB` | `5809b619177b18b3` | `12.34 -> 7.96` |
 
-On a real L4 training loop, local `TpkMemmap` (`11.96s`) matched raw `np.memmap` (`12.00s`) at 30.5% of the disk footprint, and 4-worker HF Hub streaming started training in `4.88s` with zero local shard storage. `v1.0.0` also freezes the `TPK1` wire contract with additive footer extensions: per-block IEEE CRC-32 (`0.0078 b/tok`) plus a 4-byte `metadata_crc32` covering `header || model_bytes`, verified on every partial and remote read in both Rust and the pure-Python reference decoder while keeping legacy `TPK1` shards readable indefinitely.
+On a real L4 training loop, local `TpkMemmap` (`11.96s`) matched raw `np.memmap` (`12.00s`) at 30.5% of the disk footprint, and 4-worker HF Hub streaming started training in `4.88s` with zero local shard storage. `v1.0.0` also froze the `TPK1` wire contract with additive footer extensions: per-block IEEE CRC-32 (`0.0078 b/tok`) plus a 4-byte `metadata_crc32` covering `header || model_bytes`, verified on every partial and remote read in both Rust and the pure-Python reference decoder while keeping legacy `TPK1` shards readable indefinitely.
+
+## `v2.0.0` Update
+
+Release `v2.0.0` is live on [PyPI](https://pypi.org/project/tokpack/) (`tokpack 2.0.0`) and [crates.io](https://crates.io/crates/tokpack-core) (`tokpack-core 2.0.0`). It keeps the `TPK1` wire format backward compatible while adding four pieces needed for distributed pretraining, multimodal corpora, and zero-install inspection:
+
+### Public OLMo-2 `dolma2-tokenizer` benchmarks (`OLMo-core` PR #1033)
+
+To test `tokpack` outside FineWeb `o200k_base`, I benchmarked public AllenAI OLMo-2 `dolma2-tokenizer` shards alongside an integration PR in `OLMo-core` (`#1033`):
+
+| Corpus (`dolma2-tokenizer`, `uint32`) | Raw (MB) | `tokpack` (MB) | vs Raw | vs Dict `zstd -19` | Remote / Verification |
+| :--- | ---: | ---: | ---: | ---: | :--- |
+| DCLM (`32M` tokens) | 128.00 | **38.20** | **-70.2%** | **-21.9%** | `1:1` HTTP Range requests, `-71.3%` steady-state egress, `64/64` `torch.equal` |
+| StarCoder (`8M` tokens) | 32.00 | **7.31** | **-77.2%** | **-7.6%** | Lossless, SHA-256 verified |
+
+### Zero-sidecar distributed pretraining (`DOC1`, native async `object_store`, `DistributedTpkLoader`)
+
+- **Additive `DOC1` footer TLV:** Document boundaries live inside the `.tpk` footer instead of separate `.idx` sidecar files. This removes multi-file synchronization drift and supports FlashAttention-ready `mode="packed"` batches with exact `cu_seqlens` outputs.
+- **Native Rust async prefetcher:** Built on `object_store`, the prefetcher overlaps range reads across blocks and workers. At `40 ms` RTT, it hits **`0.698 M tok/s` (`1.59 ms` p50, `37.3%` steady egress)** compared to `0.100 M tok/s` (`163.1 ms` p50) for raw HTTP Range reads.
+- **Deterministic mid-epoch resume:** `DistributedTpkLoader` exposes `state_dict()` / `load_state_dict()` for bit-exact checkpoint resume across ranks.
+
+### Multimodal discrete token codec (`CodecId = 3`: `MultimodalRvqRans`)
+
+`v2.0.0` adds `CodecId = 3` (`MultimodalRvqRans`) for seekable lossless compression of multi-codebook audio and spatiotemporal video tokens, with O(1) `read_frames()` access:
+
+| Modality | Shape (`uint32`) | Rate | vs Raw | vs Seekable `zstd -19` | Decode Speed |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| 2D Audio RVQ | `[100K, 8]` | `11.42 b/tok` | **2.80x** | **-20.0%** | `352.3 M tok/s` |
+| 3D Video VQ | `[2K, 16, 16]` | `2.74 b/tok` | **11.68x** | **-15.2%** | `496.8 M tok/s` |
+
+### Zero-backend browser WASM explorer
+
+You can inspect `.tpk` headers, metadata CRC-32, `DOC1` document counts, per-block entropy heatmaps, and decode O(1) token windows directly in the browser using the Rust WebAssembly explorer (`60.2 KiB` gzipped, no backend server): [santhoshsachin.github.io/tokpack/](https://santhoshsachin.github.io/tokpack/). It supports both local files via `File.slice()` and CORS-enabled remote URLs via HTTP Range requests, including the public Hugging Face FineWeb shard.
 
 ## What we tested and ruled out at 50M scale: compressed-domain training (Layer 2)
 
